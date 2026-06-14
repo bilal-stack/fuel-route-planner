@@ -1,0 +1,121 @@
+{
+  "info": {
+    "name": "Fuel Route Planner",
+    "description": "Demo requests for the Fuel Route Planner API.\n\nStart the server first:\n    python manage.py runserver\n\nThe {{base_url}} variable defaults to http://127.0.0.1:8000 (see the collection Variables tab). Run the requests top to bottom for a clean ~2 minute demo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Coast to coast (GET) - New York -> Los Angeles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=New York, NY&finish=Los Angeles, CA",
+          "host": ["{{base_url}}"],
+          "path": ["api", "route", ""],
+          "query": [
+            { "key": "start", "value": "New York, NY" },
+            { "key": "finish", "value": "Los Angeles, CA" }
+          ]
+        },
+        "description": "The headline demo. Point out: route.distance_miles, the fuel_plan.stops list (19 stops), total_fuel_consumed_gallons == total_fuel_purchased_gallons, total_fuel_cost_usd, the note field, and map_url."
+      }
+    },
+    {
+      "name": "2. POST with JSON body - Denver -> Chicago",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Denver, CO\",\n  \"finish\": \"Chicago, IL\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/route/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "route", ""]
+        },
+        "description": "Same endpoint accepts a POST JSON body. Content-Type: application/json is already set."
+      }
+    },
+    {
+      "name": "3. Coordinates input (fastest - 1 call total)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=39.7392,-104.9903&finish=41.8781,-87.6298",
+          "host": ["{{base_url}}"],
+          "path": ["api", "route", ""],
+          "query": [
+            { "key": "start", "value": "39.7392,-104.9903" },
+            { "key": "finish", "value": "41.8781,-87.6298" }
+          ]
+        },
+        "description": "Passing lat,lon skips geocoding entirely - a single OSRM call. Same Denver -> Chicago result as request 2."
+      }
+    },
+    {
+      "name": "4. Map (open response URL in a browser)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/?start=Denver, CO&finish=Chicago, IL",
+          "host": ["{{base_url}}"],
+          "path": [""],
+          "query": [
+            { "key": "start", "value": "Denver, CO" },
+            { "key": "finish", "value": "Chicago, IL" }
+          ]
+        },
+        "description": "This returns the interactive Leaflet map page. For the video, open this URL in a browser tab instead of Postman - it draws the route as a blue line with green fuel-stop markers."
+      }
+    },
+    {
+      "name": "5a. Error - location outside the USA (400)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=Paris, France&finish=Chicago, IL",
+          "host": ["{{base_url}}"],
+          "path": ["api", "route", ""],
+          "query": [
+            { "key": "start", "value": "Paris, France" },
+            { "key": "finish", "value": "Chicago, IL" }
+          ]
+        },
+        "description": "Returns HTTP 400 with a clear error - the API is USA-only."
+      }
+    },
+    {
+      "name": "5b. Error - junk input rejected (400)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=12312&finish=Chicago, IL",
+          "host": ["{{base_url}}"],
+          "path": ["api", "route", ""],
+          "query": [
+            { "key": "start", "value": "12312" },
+            { "key": "finish", "value": "Chicago, IL" }
+          ]
+        },
+        "description": "A bare number that isn't a real ZIP is rejected with a helpful message instead of being fuzzy-matched to a random house number."
+      }
+    }
+  ]
+}

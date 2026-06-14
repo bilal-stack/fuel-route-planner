@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuel Route Planner</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
+    header { padding: .75rem 1rem; background: #1b2a41; color: #fff;
+             display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+    header h1 { font-size: 1rem; margin: 0 1rem 0 0; font-weight: 600; }
+    header input { padding: .45rem .6rem; border: none; border-radius: 6px;
+                   min-width: 220px; font-size: .9rem; }
+    header button { padding: .45rem 1rem; border: none; border-radius: 6px;
+                    background: #f6ae2d; font-weight: 600; cursor: pointer; }
+    #map { flex: 1; }
+    #summary { padding: .6rem 1rem; background: #f4f6f8; font-size: .9rem;
+               border-top: 1px solid #ddd; min-height: 1.2rem; }
+    #summary strong { color: #1b2a41; }
+    .err { color: #b00020; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>&#9981; Fuel Route Planner</h1>
+    <input id="start" placeholder="Start (e.g. New York, NY)" value="{{ start }}">
+    <input id="finish" placeholder="Finish (e.g. Los Angeles, CA)" value="{{ finish }}">
+    <button id="go">Plan route</button>
+  </header>
+  <div id="map"></div>
+  <div id="summary">Enter a start and finish location within the USA.</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    const map = L.map('map').setView([39.5, -98.35], 5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    let layers = [];
+    const summary = document.getElementById('summary');
+
+    async function plan() {
+      const start = document.getElementById('start').value.trim();
+      const finish = document.getElementById('finish').value.trim();
+      if (!start || !finish) return;
+      summary.textContent = 'Planning route…';
+      layers.forEach(l => map.removeLayer(l));
+      layers = [];
+      try {
+        const url = `/api/route/?start=${encodeURIComponent(start)}&finish=${encodeURIComponent(finish)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || JSON.stringify(data));
+        draw(data);
+      } catch (err) {
+        summary.innerHTML = `<span class="err">${err.message}</span>`;
+      }
+    }
+
+    function draw(data) {
+      const line = L.polyline(data.route.geometry, { color: '#2a6fdb', weight: 4 }).addTo(map);
+      layers.push(line);
+      map.fitBounds(line.getBounds(), { padding: [30, 30] });
+
+      const s = data.start, f = data.finish;
+      layers.push(L.marker([s.lat, s.lon]).addTo(map).bindPopup(`<b>Start</b><br>${s.name}`));
+      layers.push(L.marker([f.lat, f.lon]).addTo(map).bindPopup(`<b>Finish</b><br>${f.name}`));
+
+      for (const stop of data.fuel_plan.stops) {
+        const marker = L.circleMarker([stop.lat, stop.lon], {
+          radius: 8, color: '#0a7d33', fillColor: '#27c25b', fillOpacity: .9, weight: 2
+        }).addTo(map).bindPopup(
+          `<b>${stop.name}</b><br>${stop.city}, ${stop.state}` +
+          `<br>Mile ${stop.mile_marker} &middot; $${stop.price_per_gallon}/gal` +
+          `<br>Buy ${stop.gallons_purchased} gal &rarr; $${stop.cost}`
+        );
+        layers.push(marker);
+      }
+
+      const fp = data.fuel_plan;
+      summary.innerHTML =
+        `<strong>${data.route.distance_miles} mi</strong> &middot; ` +
+        `${data.route.duration_hours} h drive &middot; ` +
+        `${fp.stops.length} fuel stop(s) &middot; ` +
+        `fuel consumed ${fp.total_fuel_consumed_gallons} gal &middot; ` +
+        `<strong>total fuel cost $${fp.total_fuel_cost_usd}</strong>`;
+    }
+
+    document.getElementById('go').addEventListener('click', plan);
+    document.querySelectorAll('header input').forEach(el =>
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') plan(); }));
+    if ('{{ start|escapejs }}' && '{{ finish|escapejs }}') plan();
+  </script>
+</body>
+</html>
